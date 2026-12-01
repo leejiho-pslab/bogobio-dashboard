@@ -108,7 +108,7 @@ def main(argv):
         body += "\n\n자동 수집 채널 빈 날짜 없음 ✅"
     if any(not ok for ok in status.values()) and not retry:
         body += "\n\n↻ 실패한 채널은 오늘 13:40·18:40에 자동으로 다시 시도합니다."
-    body += "\n\n※ G마켓/옥션은 로그인 후 Claude가 수집 / 수기 채널(국군복지몰·공구·오프라인)은 제외"
+    body += "\n\n※ G마켓/옥션은 ESM 로그인 후 별도 수집 / 수기 채널(국군복지몰·공구·오프라인)은 제외"
     if fails: body += "\n\n⚠️ 실패 상세: " + " / ".join(fails)[:600]
     print(head + body, flush=True); sheet("alert", text=head + body)
     return 1 if fails else 0

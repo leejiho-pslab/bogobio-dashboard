@@ -311,7 +311,7 @@ if __name__ == "__main__":
     except Exception as ex:
         print("ERROR", ex)
         try:
-            tg("sendMessage", chat_id=chat(), text="⚠️ G마켓/옥션 수집 실패: " + str(ex)[:400] + "\n→ 데스크톱 앱에서 G마켓 로그인 후 Claude에게 'G마켓 수집해줘'라고 요청하면 채울 수 있습니다.")
+            tg("sendMessage", chat_id=chat(), text="⚠️ G마켓/옥션 수집 실패: " + str(ex)[:400] + "\n→ 컴퓨터에서 ESM PLUS 로그인 후 수집을 요청하면 채울 수 있습니다.")
         except Exception:
             pass
         sys.exit(1)
