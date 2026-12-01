@@ -45,7 +45,7 @@ function collectDate(date) {
   if (rows.length) mergeLedger_(rows.map(r => buildRow_(r, 'API')));
   if (prop_('CAFE24_REFRESH')) { try { cafe24KeepAlive_(); cafe24Month_(date, date); rows.push({ ch: '자사몰', ok: true }); } catch (e) { errors.push('자사몰: ' + e.message); } }
   console.log(date + ' 수집: ' + JSON.stringify(rows));
-  if (errors.length) { console.log('오류: ' + errors.join(' / ')); tg_('⚠️ <b>자동 수집 오류</b> (' + date + ')\n' + errors.join('\n')); }
+  if (errors.length) { console.log('오류: ' + errors.join(' / ')); opsTg_('⚠️ <b>자동 수집 오류</b> (' + date + ')\n' + errors.join('\n')); }
   return { rows, errors };
 }
 
@@ -263,14 +263,14 @@ function cafe24Backfill() {
   }
   p.deleteProperty('CAFE24_BF_NEXT'); p.deleteProperty('CAFE24_BF_END');
   console.log('카페24 소급 수집 완료 (2025-01-01 ~ ' + yday + ')');
-  try { tg_('✅ 자사몰(카페24) 소급 수집 완료: 2025-01-01 ~ ' + yday); } catch (e) {}
+  try { opsTg_('✅ 자사몰(카페24) 소급 수집 완료: 2025-01-01 ~ ' + yday); } catch (e) {}
 }
 /** 처음부터 다시 하고 싶을 때 */
 function cafe24BackfillReset() { PropertiesService.getScriptProperties().deleteProperty('CAFE24_BF_NEXT'); PropertiesService.getScriptProperties().deleteProperty('CAFE24_BF_END'); console.log('초기화됨'); }
 
 function cafe24Month_(start, end) {
   const n = cafe24MonthCore_(start, end, CAFE24_SHOPS, '자사몰', false);
-  try { cafe24MonthCore_(start, end, CAFE24_FX_SHOPS, '영문몰', true); } catch (e) { console.log('영문몰 수집 오류: ' + e.message); try { tg_('⚠️ <b>영문몰 수집 오류</b> (' + start + '~' + end + ')\n' + e.message); } catch (x) {} }
+  try { cafe24MonthCore_(start, end, CAFE24_FX_SHOPS, '영문몰', true); } catch (e) { console.log('영문몰 수집 오류: ' + e.message); try { opsTg_('⚠️ <b>영문몰 수집 오류</b> (' + start + '~' + end + ')\n' + e.message); } catch (x) {} }
   return n;
 }
 /** 카페24 상점(shops) 묶음을 채널 ch로 기록. fx=true면 달러 주문을 원화로 환산 */

@@ -305,7 +305,7 @@ function handle_(p) {
       case 'manualSync': return out(Object.assign({ ok: true }, syncManual_()));
       case 'master': return out({ ok: true, rows: sheetObjects_(getSS_().getSheetByName('제품마스터')) }); // 제품마스터 전체
       case 'masterSet': return out(Object.assign({ ok: true }, setMaster_(p.rows || []))); // rows:[{ch, code, std}] → 표준제품명 갱신
-      case 'alert': { return out({ ok: true, sent: tg_(String(p.text || '').slice(0, 3500)) });
+      case 'alert': { return out({ ok: true, sent: opsTg_(String(p.text || '').slice(0, 3500)) }); // 수집·오류 알림은 매출 보고방이 아닌 운영 알림방으로
       }
       case 'push': { const sent = sendDaily_(p.date); if (sent === 200 && !p.date) PropertiesService.getScriptProperties().setProperty('LAST_PUSH', ymd_(new Date())); return out({ ok: true, sent }); } // 수동 발송도 '오늘 보냄'으로 기록(예비 발송 중복 방지)
       case 'markPushed': PropertiesService.getScriptProperties().setProperty('LAST_PUSH', ymd_(new Date())); return out({ ok: true });
@@ -319,6 +319,7 @@ function handle_(p) {
       case 'preview': return out({ ok: true, text: dailyText_(p.date) });
       case 'previewWeekly': return out({ ok: true, text: weeklyText_() });
       case 'previewMonthly': return out({ ok: true, text: monthlyText_() });
+      case 'setOps': { const c = String(p.chat || '').trim(); const P = PropertiesService.getScriptProperties(); c ? P.setProperty('TG_OPS_CHAT', c) : P.deleteProperty('TG_OPS_CHAT'); return out({ ok: true, ops: c || null }); }
       case 'missing': return out({ ok: true, missing: missingChannels_(p.date) });
       default: return out({ ok: false, error: 'unknown action' });
     }
@@ -458,6 +459,14 @@ function dailyPushBody_() {
 function tg_(text) {
   const p = PropertiesService.getScriptProperties(); const token = p.getProperty('TG_TOKEN'), chat = p.getProperty('TG_CHAT');
   if (!token || !chat) return 'telegram-not-configured';
+  const res = UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }) });
+  return res.getResponseCode();
+}
+/** 수집·오류 같은 시스템 알림: 매출 보고방(TG_CHAT)에는 보내지 않고, 운영 알림방(TG_OPS_CHAT)이 있을 때만 보낸다 (12/1 요청) */
+function opsTg_(text) {
+  const p = PropertiesService.getScriptProperties(); const token = p.getProperty('TG_TOKEN'), chat = p.getProperty('TG_OPS_CHAT');
+  if (!token || !chat) { console.log('[운영 알림 생략] ' + String(text).slice(0, 300)); return 'ops-chat-not-set'; }
   const res = UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }) });
   return res.getResponseCode();

@@ -50,17 +50,22 @@ def req(path, data=None, ajax=False):
 
 # ---------- 텔레그램 ----------
 def tg(method, **kw):
+    if method == "sendMessage" and not kw.get("chat_id"):
+        return {}
     url = f"https://api.telegram.org/bot{CFG['tg_token']}/{method}"
     r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(kw).encode(), headers={"Content-Type": "application/json"}), timeout=70)
     return json.loads(r.read().decode())
 
 
 def chat():
-    return CFG.get("tg_chat") or -5576980060
+    """인증번호 요청·완료 알림은 운영 알림방(tg_ops_chat)으로만. 없으면 매출 보고방에 보내지 않고 인증을 건너뜀(12/1 요청)"""
+    return CFG.get("tg_ops_chat")
 
 
 def ask_code(timeout_min=180):
-    """단톡방에 요청을 보내고 6자리 답장을 기다린다"""
+    """운영 알림방에 요청을 보내고 6자리 답장을 기다린다"""
+    if not chat():
+        print("tg_ops_chat 미설정 — 인증 요청 생략"); return None
     ups = tg("getUpdates", timeout=0).get("result", [])
     offset = (ups[-1]["update_id"] + 1) if ups else 0
     m = tg("sendMessage", chat_id=chat(), parse_mode="HTML",
