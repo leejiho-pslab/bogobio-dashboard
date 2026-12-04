@@ -28,7 +28,7 @@ def snapshot(d1, d2):
             DAYS.setdefault(r["ch"], set()).add(r["date"])
     return S
 
-AUTO = ["스마트스토어", "쿠팡", "자사몰", "영문몰", "11번가", "롯데온", "SSG", "아난티/무케렌시아"]  # 매일 자동 수집되는 채널(빈 날짜가 있으면 안 됨)
+AUTO = ["스마트스토어", "쿠팡", "자사몰", "영문몰", "11번가", "롯데온", "SSG", "아난티/무케렌시아", "G마켓/옥션"]  # 매일 자동 수집되는 채널(빈 날짜가 있으면 안 됨)
 
 def gaps(d1, d2):
     days, cur = [], datetime.strptime(d1, "%Y-%m-%d")
@@ -36,7 +36,7 @@ def gaps(d1, d2):
         days.append(cur.strftime("%Y-%m-%d")); cur += timedelta(days=1)
     out = {}
     for ch in AUTO:
-        miss = [d for d in days if d not in DAYS.get(ch, set())]
+        miss = [d for d in days if d not in DAYS.get(ch, set()) and not (ch == "G마켓/옥션" and d < "2026-10-30")]
         if miss: out[ch] = miss
     return out
 
@@ -67,6 +67,8 @@ def main(argv):
     before = snapshot(d1, d2); fails = []; status = {}
     jobs = [("스마트스토어", ["naver_collect.py", d1, d2]), ("쿠팡", ["coupang_collect.py", d1, d2]), ("11번가", ["elevenst_collect.py", d1, d2]),
             ("롯데ON", ["lotteon_collect.py", d1, d2]), ("SSG", ["ssg_collect.py", d1, d2])]
+    if os.path.exists(os.path.join(HERE, "poomgo_collect.py")) and CFG.get("poomgo_key"):
+        jobs.append(("G마켓/옥션", ["poomgo_collect.py", d1, d2]))  # 품고 출고분(10/30부터)
     if os.path.exists(os.path.join(HERE, "eternal_collect.py")) and CFG.get("ej_id"):
         jobs.append(("아난티", ["eternal_collect.py", d1, d2]))  # 로그인 끊겨 있으면 조용히 건너뜀
     if only is not None:
@@ -108,7 +110,7 @@ def main(argv):
         body += "\n\n자동 수집 채널 빈 날짜 없음 ✅"
     if any(not ok for ok in status.values()) and not retry:
         body += "\n\n↻ 실패한 채널은 오늘 13:40·18:40에 자동으로 다시 시도합니다."
-    body += "\n\n※ G마켓/옥션은 ESM 로그인 후 별도 수집 / 수기 채널(국군복지몰·공구·오프라인)은 제외"
+    body += "\n\n※ G마켓/옥션은 품고 출고분 기준(10/30~) / 수기 채널(국군복지몰·공구·오프라인)은 제외"
     if fails: body += "\n\n⚠️ 실패 상세: " + " / ".join(fails)[:600]
     print(head + body, flush=True); sheet("alert", text=head + body)
     return 1 if fails else 0
