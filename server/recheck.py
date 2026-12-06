@@ -65,10 +65,12 @@ def main(argv):
         d1, d2, only = st["d1"], st["d2"], set(st["failed"])
     print(now.strftime("%F %T"), "RECHECK", "RETRY" if retry else "", d1, "~", d2, only or "", flush=True)
     before = snapshot(d1, d2); fails = []; status = {}
-    jobs = [("스마트스토어", ["naver_collect.py", d1, d2]), ("쿠팡", ["coupang_collect.py", d1, d2]), ("11번가", ["elevenst_collect.py", d1, d2]),
+    jobs = [("스마트스토어", ["naver_collect.py", d1, d2]), ("11번가", ["elevenst_collect.py", d1, d2]),
             ("롯데ON", ["lotteon_collect.py", d1, d2]), ("SSG", ["ssg_collect.py", d1, d2])]
     if os.path.exists(os.path.join(HERE, "poomgo_collect.py")) and CFG.get("poomgo_key"):
-        jobs.append(("G마켓/옥션", ["poomgo_collect.py", d1, d2]))  # 품고 출고분(10/30부터)
+        jobs.append(("쿠팡·G마켓/옥션(품고)", ["poomgo_collect.py", d1, d2]))  # 품고 출고분(쿠팡 12/3~, G마켓 10/30~)
+    if CFG.get("coupang_source") != "poomgo":
+        jobs.insert(1, ("쿠팡", ["coupang_collect.py", d1, d2]))
     if os.path.exists(os.path.join(HERE, "eternal_collect.py")) and CFG.get("ej_id"):
         jobs.append(("아난티", ["eternal_collect.py", d1, d2]))  # 로그인 끊겨 있으면 조용히 건너뜀
     if only is not None:
@@ -110,7 +112,7 @@ def main(argv):
         body += "\n\n자동 수집 채널 빈 날짜 없음 ✅"
     if any(not ok for ok in status.values()) and not retry:
         body += "\n\n↻ 실패한 채널은 오늘 13:40·18:40에 자동으로 다시 시도합니다."
-    body += "\n\n※ G마켓/옥션은 품고 출고분 기준(10/30~) / 수기 채널(국군복지몰·공구·오프라인)은 제외"
+    body += "\n\n※ 쿠팡(12/3~)·G마켓/옥션(10/30~)은 품고 출고분 기준 / 수기 채널(국군복지몰·공구·오프라인)은 제외"
     if fails: body += "\n\n⚠️ 실패 상세: " + " / ".join(fails)[:600]
     print(head + body, flush=True); sheet("alert", text=head + body)
     return 1 if fails else 0

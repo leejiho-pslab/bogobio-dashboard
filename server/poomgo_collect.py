@@ -2,7 +2,7 @@
 """보고바이오 — 품고(3PL) Open API 수집기
 
 품고가 출고한 주문 원장(POST https://api.poomgo.com/open-api/oms/orders, 헤더 Authorization: 키)을 받아
- ① G마켓/옥션: 원장에 기록 (ESM 로그인 없이 자동). 2026-10-30부터만 쓴다(그 전은 ESM 웹 수집분 유지).
+ ① G마켓/옥션(10/30~)·쿠팡(12/3~, 품고 출고 전환): 원장에 기록. 그 전 기간은 기존 수집분 유지.
  ② 나머지 채널: 원장과 월별 대조만 (쓰지 않음, --check 때 보고)
 개인정보(수취인·구매자 이름·연락처·주소)는 읽자마자 버리고 저장·출력하지 않는다.
 날짜 = 결제일(originalData.PaymentDate, 한국시간), 금액 = settlementPrice(결제 금액), 출고 전 취소(송장 없음+취소 송장)는 취소로.
@@ -20,6 +20,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(HERE, "config.json"), encoding="utf-8"))
 URL = "https://api.poomgo.com/open-api/oms/orders"
 GM_FROM = "2026-10-30"  # 이 날부터 G마켓/옥션은 품고가 정본
+# 품고 자료로 원장에 기록하는 채널과 시작일. 쿠팡은 12/3부터 품고 출고로 전환(운영자 결정 12/5, 로켓그로스 직접 수집 중단)
+WRITE = {"G마켓/옥션": GM_FROM, "쿠팡": CFG.get("coupang_poomgo_from", "2026-12-03")}
 CH = {"스마트스토어(물류사)": "스마트스토어", "카페24": "자사몰", "신세계닷컴": "SSG", "롯데온": "롯데온", "11번가": "11번가",
       "지마켓": "G마켓/옥션", "옥션": "G마켓/옥션", "쿠팡": "쿠팡", "수기주문서": "수기"}
 
@@ -70,14 +72,14 @@ def sheet(action, **kw):
         return json.loads(r.read().decode() or "{}")
 
 
-def gm_rows(items, d1, d2):
+def ch_rows(ch, items, d1, d2):
     days, prods, cur = {}, {}, datetime.strptime(d1, "%Y-%m-%d")
     while cur.strftime("%Y-%m-%d") <= d2:
         d = cur.strftime("%Y-%m-%d"); cur += timedelta(days=1)
-        days[d] = {"date": d, "ch": "G마켓/옥션", "pay": 0, "orders": set(), "qty": 0, "cancel": 0, "cancelCnt": 0, "refund": 0, "refundCnt": 0, "note": "품고 API(서버)"}
+        days[d] = {"date": d, "ch": ch, "pay": 0, "orders": set(), "qty": 0, "cancel": 0, "cancelCnt": 0, "refund": 0, "refundCnt": 0, "note": "품고 API(서버)"}
     seen = set()
     for x in items:
-        if x["ch"] != "G마켓/옥션" or x["day"] not in days or x["line"] in seen:
+        if x["ch"] != ch or x["day"] not in days or x["line"] in seen:
             continue
         seen.add(x["line"]); r = days[x["day"]]
         p = prods.setdefault(x["day"] + x["code"], {"date": x["day"], "code": x["code"], "name": x["name"], "qty": 0, "amt": 0, "cancelQty": 0, "cancelAmt": 0, "retQty": 0, "retAmt": 0, "exQty": 0})
@@ -99,7 +101,7 @@ def check(items, d1, d2):
             k = (x["ch"], x["day"][:7]); pg[k] = pg.get(k, 0) + x["amt"]
     lines = []
     for k in sorted(set(pg) | set(led)):
-        if k[0] in ("수기", "쿠팡") or k[0] not in CH.values():
+        if k[0] in ("수기",) or k[0] not in CH.values():
             continue
         a, b = pg.get(k, 0), led.get(k, 0)
         mark = "✅" if abs(a - b) <= max(30000, b * 0.03) else "⚠️"
@@ -116,13 +118,14 @@ def main(argv):
     print(f"POOMGO {d1}~{d2}: {len(items)} lines", {c: sum(1 for x in items if x['ch'] == c) for c in sorted(set(x['ch'] for x in items))}, flush=True)
     if chk:
         print("\n".join(check(items, d1, d2))); return 0
-    g1 = max(d1, GM_FROM)
-    if g1 > d2:
-        print("G마켓: 기간 없음"); return 0
-    days, prods = gm_rows(items, g1, d2)
-    r1 = sheet("submit", rows=days, method="품고 API(서버)", merge=True)
-    r2 = sheet("products", ch="G마켓/옥션", d1=g1, d2=d2, rows=prods, method="품고 API(서버)")
-    print(g1, "~", d2, "G마켓/옥션 orders", sum(r["orders"] for r in days), "pay", sum(r["pay"] for r in days), "->", str(r1)[:100], str(r2)[:80])
+    for ch, start in WRITE.items():
+        g1 = max(d1, start)
+        if g1 > d2:
+            print(ch, ": 기간 없음"); continue
+        days, prods = ch_rows(ch, items, g1, d2)
+        r1 = sheet("submit", rows=days, method="품고 API(서버)", merge=True)
+        r2 = sheet("products", ch=ch, d1=g1, d2=d2, rows=prods, method="품고 API(서버)")
+        print(g1, "~", d2, ch, "orders", sum(r["orders"] for r in days), "pay", sum(r["pay"] for r in days), "->", str(r1)[:80], str(r2)[:60])
     print("DONE"); return 0
 
 
@@ -132,7 +135,7 @@ if __name__ == "__main__":
     except Exception as ex:
         print("ERROR", ex)
         try:
-            sheet("alert", text="⚠️ <b>품고(G마켓/옥션) 수집 오류</b>\n" + str(ex)[:500])
+            sheet("alert", text="⚠️ <b>품고(쿠팡·G마켓/옥션) 수집 오류</b>\n" + str(ex)[:500])
         except Exception:
             pass
         sys.exit(1)
