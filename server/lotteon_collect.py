@@ -115,7 +115,7 @@ def main(argv):
     d2 = args[1] if len(args) > 1 else yday
     rows, errors = fetch(d1, d2)
     if errors and not rows:
-        print("ERRORS", errors[:3]); sheet("alert", text="⚠️ <b>롯데ON 자동 수집 오류</b>\n" + "\n".join(errors[:5])[:1200]); return 1
+        print("ERRORS", errors[:3]); print("[오류 알림 미발송 — 운영자 요청 12/6]", "⚠️ <b>롯데ON 자동 수집 오류</b>\n" + "\n".join(errors[:5])[:1200]); return 1
     days, prods = aggregate(rows, d1, d2)
     r1 = sheet("submit", rows=days, method="롯데ON API(서버)", merge=True)
     r2 = sheet("products", ch="롯데온", d1=d1, d2=d2, rows=prods, method="롯데ON API(서버)")

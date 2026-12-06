@@ -212,7 +212,7 @@ def main(argv):
             print(f"Products ({a}~{b}):", sheet("products", ch="스마트스토어", d1=a, d2=b, rows=part, method="API(서버)"), flush=True)
     if errors:
         try:
-            sheet("alert", text="⚠️ <b>스마트스토어 자동 수집 오류</b>\n" + "\n".join(errors)[:1500] +
+            print("[오류 알림 미발송 — 운영자 요청 12/6]", "⚠️ <b>스마트스토어 자동 수집 오류</b>\n" + "\n".join(errors)[:1500] +
                   "\n(IP 변경·시크릿 재발급·인증 기한 만료 여부 확인)")
         except Exception as e:
             print("alert failed:", e)

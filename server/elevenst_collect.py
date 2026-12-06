@@ -173,7 +173,7 @@ def main(argv):
     r2 = sheet("products", ch="11번가", d1=d1, d2=d2, rows=prods, method="11번가API(서버)")
     print(d1, "~", d2, "orders", len(orders), "days", len(rows), "products", len(prods), "->", str(r1)[:120], str(r2)[:120], "errors", errors[:3])
     if errors:
-        sheet("alert", text="⚠️ <b>11번가 자동 수집 오류</b>\n" + "\n".join(errors)[:1200] + "\n(키 유효기간 180일 · IP 등록 확인)")
+        print("[오류 알림 미발송 — 운영자 요청 12/6]", "⚠️ <b>11번가 자동 수집 오류</b>\n" + "\n".join(errors)[:1200] + "\n(키 유효기간 180일 · IP 등록 확인)")
     return 1 if errors else 0
 
 

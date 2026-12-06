@@ -110,7 +110,7 @@ def main(argv):
     d2 = args[1] if len(args) > 1 else yday
     by_day, errors = fetch(d1, d2)
     if errors and not by_day:
-        print("ERRORS", errors[:3]); sheet("alert", text="⚠️ <b>SSG 자동 수집 오류</b>\n" + "\n".join(errors[:5])[:1200]); return 1
+        print("ERRORS", errors[:3]); print("[오류 알림 미발송 — 운영자 요청 12/6]", "⚠️ <b>SSG 자동 수집 오류</b>\n" + "\n".join(errors[:5])[:1200]); return 1
     days, prods = aggregate(by_day)
     r1 = sheet("submit", rows=days, method="SSG API(서버)", merge=True)
     r2 = sheet("products", ch="SSG", d1=d1, d2=d2, rows=prods, method="SSG API(서버)")

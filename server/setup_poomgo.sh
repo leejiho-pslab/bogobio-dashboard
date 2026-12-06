@@ -3,8 +3,8 @@
 # 실행: bash <(curl -fsSL <raw>/server/setup_poomgo.sh) <SHA> <품고키>
 cd ~/bogobio || exit 1
 B=https://raw.githubusercontent.com/leejiho-pslab/bogobio-dashboard/$1/server
-for f in poomgo_collect.py recheck.py; do curl -sfO $B/$f || { echo "DOWNLOAD FAIL $f"; exit 1; }; done
-python3 -c "import ast;[ast.parse(open(f).read()) for f in ['poomgo_collect.py','recheck.py']];print('UPDATE OK')" || exit 1
+for f in poomgo_collect.py recheck.py coupang_collect.py elevenst_collect.py eternal_collect.py lotteon_collect.py naver_collect.py ssg_collect.py; do curl -sfO $B/$f || { echo "DOWNLOAD FAIL $f"; exit 1; }; done
+python3 -c "import ast;[ast.parse(open(f).read()) for f in ['poomgo_collect.py','recheck.py','coupang_collect.py','elevenst_collect.py','eternal_collect.py','lotteon_collect.py','naver_collect.py','ssg_collect.py']];print('UPDATE OK')" || exit 1
 PK="$2" python3 -c "import json,os;c=json.load(open('config.json',encoding='utf-8'));c['poomgo_key']=os.environ['PK'].strip();c['coupang_source']='poomgo';json.dump(c,open('config.json','w',encoding='utf-8'),ensure_ascii=False,indent=1);print('KEY SAVED len',len(c['poomgo_key']))"
 Y=$(TZ=Asia/Seoul date -d yesterday +%F)
 python3 poomgo_collect.py 2026-10-30 "$Y" || exit 1

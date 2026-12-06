@@ -192,7 +192,7 @@ def main(argv):
             fails.append(f"{a_s}~{b_s}: {e}"); print("ERROR", fails[-1], flush=True)
         cur = b + timedelta(days=1)
     if fails:
-        sheet("alert", text="⚠️ <b>쿠팡 자동 수집 오류</b>\n" + "\n".join(fails)[:1500] + "\n(IP 등록·키 만료(6개월) 여부 확인)")
+        print("[오류 알림 미발송 — 운영자 요청 12/6]", "⚠️ <b>쿠팡 자동 수집 오류</b>\n" + "\n".join(fails)[:1500] + "\n(IP 등록·키 만료(6개월) 여부 확인)")
     print("DONE", d1, "~", d2, "fails", len(fails))
     return 1 if fails else 0
 

@@ -135,7 +135,7 @@ if __name__ == "__main__":
     except Exception as ex:
         print("ERROR", ex)
         try:
-            sheet("alert", text="⚠️ <b>품고(쿠팡·G마켓/옥션) 수집 오류</b>\n" + str(ex)[:500])
+            print("[오류 알림 미발송 — 운영자 요청 12/6]", "⚠️ <b>품고(쿠팡·G마켓/옥션) 수집 오류</b>\n" + str(ex)[:500])
         except Exception:
             pass
         sys.exit(1)
