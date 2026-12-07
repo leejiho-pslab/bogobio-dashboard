@@ -21,7 +21,9 @@ CFG = json.load(open(os.path.join(HERE, "config.json"), encoding="utf-8"))
 URL = "https://api.poomgo.com/open-api/oms/orders"
 GM_FROM = "2026-10-30"  # 이 날부터 G마켓/옥션은 품고가 정본
 # 품고 자료로 원장에 기록하는 채널과 시작일. 쿠팡은 12/3부터 품고 출고로 전환(운영자 결정 12/5, 로켓그로스 직접 수집 중단)
-WRITE = {"G마켓/옥션": GM_FROM, "쿠팡": CFG.get("coupang_poomgo_from", "2026-12-03")}
+WRITE = {"G마켓/옥션": GM_FROM}
+if CFG.get("coupang_source") == "poomgo":  # 쿠팡 전량이 품고 출고일 때만(12/7 점검: 12/3~6 품고 쿠팡 주문 0건 → 아직 로켓그로스 판매 중으로 보여 기본은 끔)
+    WRITE["쿠팡"] = CFG.get("coupang_poomgo_from", "2026-12-03")
 CH = {"스마트스토어(물류사)": "스마트스토어", "카페24": "자사몰", "신세계닷컴": "SSG", "롯데온": "롯데온", "11번가": "11번가",
       "지마켓": "G마켓/옥션", "옥션": "G마켓/옥션", "쿠팡": "쿠팡", "수기주문서": "수기"}
 
