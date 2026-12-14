@@ -131,7 +131,7 @@ function restoreTriggers() {
 }
 
 /* ============ 2-0. 수기 매출 입력 (국군복지몰 · 공동구매 · 오프라인) ============ */
-const MANUAL_CH = { '국군복지몰': '국군복지몰', '공동구매': '공구', '공구': '공구', '오프라인': '오프라인' };
+const MANUAL_CH = { '국군복지몰': '국군복지몰', '공동구매': '공구', '공구': '공구', '오프라인': '오프라인', '쿠팡': '쿠팡' };
 const MANUAL_HEAD = ['타임스탬프', '날짜', '채널', '매출(원)', '주문건수', '판매개수', '비고'];
 /** 편집기에서 1회 실행: 수기 입력 전용 구글폼 생성 + 응답 탭 「수기입력」 연결 */
 function setupManualForm() {
@@ -158,7 +158,9 @@ function setupManualForm() {
 }
 /* ---- 엑셀형 입력표 「수기입력」: 날짜 1줄 × (국군복지몰·공동구매·오프라인) × (매출·주문건수·판매개수) ---- */
 const GRID_TAB = '수기입력';
-const GRID_CH = [['국군복지몰', '국군복지몰'], ['공동구매', '공구'], ['오프라인', '오프라인']]; // [표 제목, 원장 채널]
+// [표 제목, 원장 채널, 첫 칸(0부터, A=0), 적용 시작일] — 쿠팡은 API 수집이 멈춘 12/3부터 수기(비고 오른쪽 L~N, 12/14 추가)
+const GRID_CH = [['국군복지몰', '국군복지몰', 1, ''], ['공동구매', '공구', 4, ''], ['오프라인', '오프라인', 7, ''], ['쿠팡(로켓그로스) — API 멈춤 기간 수기', '쿠팡', 11, '2026-12-03']];
+const GRID_COLS = 14; // A~N
 const GRID_FIRST = 4; // 날짜 시작 행
 /** 편집기에서 1회 실행: 입력표 생성 + 기존 폼 응답(10월분 등) 옮기기 + 칸 고치면 바로 반영되는 트리거 */
 function setupManualGrid() {
@@ -174,16 +176,16 @@ function setupManualGrid() {
   sh.getRange('A1').setValue('수기 매출 입력표').setFontWeight('bold').setFontSize(13);
   sh.getRange('C1').setValue('숫자만 입력(콤마 없이). 칸을 고치면 바로 대시보드에 반영됩니다. 취소·환불은 마이너스(-). 비어 있으면 판매 없음.').setFontColor('#666666');
   sh.getRange(2, 1, 2, 1).merge().setValue('날짜');
-  GRID_CH.forEach(([t], k) => { sh.getRange(2, 2 + k * 3, 1, 3).merge().setValue(t); sh.getRange(3, 2 + k * 3, 1, 3).setValues([['매출', '주문건수', '판매개수']]); });
+  GRID_CH.forEach(([t, , c]) => { sh.getRange(2, c + 1, 1, 3).merge().setValue(t); sh.getRange(3, c + 1, 1, 3).setValues([['매출', '주문건수', '판매개수']]); });
   sh.getRange(2, 11, 2, 1).merge().setValue('비고');
-  const head = sh.getRange(2, 1, 2, 11); head.setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#eef2f7');
-  [['#fff4e5', 2], ['#eaf6ec', 5], ['#eaf0fb', 8]].forEach(([c, col]) => sh.getRange(2, col, 2, 3).setBackground(c));
+  const head = sh.getRange(2, 1, 2, GRID_COLS); head.setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#eef2f7');
+  [['#fff4e5', 2], ['#eaf6ec', 5], ['#eaf0fb', 8], ['#fdecec', 12]].forEach(([c, col]) => sh.getRange(2, col, 2, 3).setBackground(c));
   extendGrid_(sh, '2026-10-01');
   // 옮기기(예전 폼 응답)
   const dates = sh.getRange(GRID_FIRST, 1, sh.getLastRow() - GRID_FIRST + 1, 1).getValues().map(r => normDate_(r[0]));
   Object.values(prev).forEach(a => { const r = dates.indexOf(a.date); const k = GRID_CH.findIndex(c => c[1] === a.ch); if (r < 0 || k < 0) return;
-    sh.getRange(GRID_FIRST + r, 2 + k * 3, 1, 3).setValues([[a.pay, a.orders, a.qty]]); });
-  sh.setColumnWidth(1, 96); for (let c = 2; c <= 10; c++) sh.setColumnWidth(c, 82); sh.setColumnWidth(11, 260);
+    sh.getRange(GRID_FIRST + r, GRID_CH[k][2] + 1, 1, 3).setValues([[a.pay, a.orders, a.qty]]); });
+  sh.setColumnWidth(1, 96); for (let c = 2; c <= 10; c++) sh.setColumnWidth(c, 82); sh.setColumnWidth(11, 260); for (let c = 12; c <= 14; c++) sh.setColumnWidth(c, 90);
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'onManualEdit_'))
     ScriptApp.newTrigger('onManualEdit_').forSpreadsheet(ss).onEdit().create();
   const r = syncManual_(); console.log('입력표 준비 완료. 반영 ' + r.synced + '건');
@@ -197,10 +199,10 @@ function extendGrid_(sh, from) {
   if (!add.length) return;
   const r0 = Math.max(last + 1, GRID_FIRST); const rg = sh.getRange(r0, 1, add.length, 1);
   rg.setNumberFormat('@').setValues(add);
-  sh.getRange(r0, 2, add.length, 9).setNumberFormat('#,##0;-#,##0;');
+  sh.getRange(r0, 2, add.length, 9).setNumberFormat('#,##0;-#,##0;'); sh.getRange(r0, 12, add.length, 3).setNumberFormat('#,##0;-#,##0;');
   const wd = add.map(([d]) => new Date(d + 'T12:00:00+09:00').getDay());
   add.forEach(([d], i) => { if (wd[i] === 0 || wd[i] === 6) sh.getRange(r0 + i, 1).setFontColor(wd[i] === 0 ? '#c0392b' : '#2e6fd1');
-    if (d.slice(8) === '01') sh.getRange(r0 + i, 1, 1, 11).setBorder(true, null, null, null, null, null, '#555555', SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
+    if (d.slice(8) === '01') sh.getRange(r0 + i, 1, 1, GRID_COLS).setBorder(true, null, null, null, null, null, '#555555', SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
 }
 function readFormTab_(sh) {
   const v = sh.getDataRange().getValues(); const h = v[0].map(x => String(x).trim()); const ix = k => h.indexOf(k);
@@ -218,11 +220,12 @@ function syncManual_() {
   if (!sh || sh.getRange(1, 1).getValue() !== '수기 매출 입력표') return { synced: 0, note: '입력표 없음 — setupManualGrid 실행 필요' };
   extendGrid_(sh);
   const last = sh.getLastRow(); if (last < GRID_FIRST) return { synced: 0 };
-  const v = sh.getRange(GRID_FIRST, 1, last - GRID_FIRST + 1, 11).getValues();
+  const v = sh.getRange(GRID_FIRST, 1, last - GRID_FIRST + 1, GRID_COLS).getValues();
   const n = x => (x === '' || x == null) ? null : (Number(String(x).replace(/[^0-9.\-]/g, '')) || 0);
   const agg = {};
   v.forEach(r => { const d = normDate_(r[0]); if (!d) return;
-    GRID_CH.forEach(([, ch], k) => { const pay = n(r[1 + k * 3]), od = n(r[2 + k * 3]), q = n(r[3 + k * 3]);
+    GRID_CH.forEach(([, ch, c, from]) => { if (from && d < from) return; // 적용 시작일 이전은 무시(쿠팡 API 기간 보호)
+      const pay = n(r[c]), od = n(r[c + 1]), q = n(r[c + 2]);
       if (pay == null && od == null && q == null) return;
       agg[d + '|' + ch] = { date: d, ch, pay: pay || 0, orders: od || 0, qty: q || 0, note: String(r[10] || '').slice(0, 200) }; }); });
   const led = ss.getSheetByName('원장'); const lv = led.getLastRow() > 1 ? led.getRange(2, 1, led.getLastRow() - 1, LEDGER_HEAD.length).getValues() : [];
