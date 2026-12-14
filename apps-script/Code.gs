@@ -453,6 +453,7 @@ function dailyPush_() { // 08시·09시 예약 + 서버 08:20 예비 호출이 �
 function dailyPushBody_() {
   const today = new Date(); const key = 'LAST_PUSH', dk = ymd_(today), pp = PropertiesService.getScriptProperties();
   if (pp.getProperty(key) === dk) { console.log('오늘 이미 발송함'); return 'already'; }
+  try { const m = syncManual_(); console.log('보고 전 수기표 재반영 ' + m.synced + '건'); } catch (x) { console.log('수기 재반영 오류: ' + x.message); } // 칸 수정 즉시 반영이 놓친 것까지 매일 아침 보정
   const code = sendDaily_(); if (code !== 200) { console.log('발송 실패 ' + code); return code; } // 실패하면 표시하지 않아 예비 발송이 다시 시도
   pp.setProperty(key, dk);
   if (today.getDay() === 1) sendWeekly_();
