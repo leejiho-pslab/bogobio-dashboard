@@ -429,6 +429,13 @@ const cpN_ = v => Number(String(v == null ? 0 : (typeof v === 'object' && v.unit
 /** 결제금액 = 판매가×수량(orderPrice) − 판매자 부담 할인(discountPrice). 쿠팡 부담 할인은 판매자 매출에서 빼지 않음 */
 const cpItemAmt_ = it => { const q = cpN_(it.shippingCount) + cpN_(it.cancelCount); const gross = cpN_(it.orderPrice) || cpN_(it.salesPrice) * q; return Math.max(0, gross - cpN_(it.discountPrice)); };
 
+/** 12/23 운영자 지시: 쿠팡 12/3~12/22는 담당자 수기 값으로 확정 — 자동 수집·재점검·재집계 어느 것도 이 기간 원장을 바꾸지 않는다. 12/23부터 자동 */
+const CP_LOCK = ['2026-12-03', '2026-12-22'];
+function cpLocked_(d) { return d >= CP_LOCK[0] && d <= CP_LOCK[1]; }
+/** [d1,d2]에서 잠긴 기간을 뺀 구간들 */
+function cpOpenRanges_(d1, d2) {
+  const out = []; if (d1 < CP_LOCK[0]) out.push([d1, d2 < CP_LOCK[0] ? d2 : '2026-12-02']); if (d2 > CP_LOCK[1]) out.push([d1 > CP_LOCK[1] ? d1 : '2026-12-23', d2]); return out;
+}
 function cpParse_(raw, write) {
   const days = {}; for (let d = raw.d1; d <= raw.d2; d = ymd_(addDays_(new Date(d + 'T12:00:00+09:00'), 1)))
     days[d] = { date: d, ch: '쿠팡', pay: 0, orders: new Set(), qty: 0, cancel: 0, cancelCnt: 0, refund: 0, refundCnt: 0, note: '쿠팡API(서버)' };
@@ -469,7 +476,8 @@ function cpParse_(raw, write) {
     (x.exchangeItemDtoV1s || x.exchangeItems || [{}]).forEach(it => { const nm = pname[it.vendorItemId] || { code: String(it.sellerProductId || it.vendorItemId || x.orderId), name: it.vendorItemName || it.sellerProductName };
       prod(d, nm.code, nm.name).exQty += cpN_(it.quantity || it.targetItemQuantity) || 1; }); });
   const rows = Object.values(days).map(r => Object.assign({}, r, { orders: r.orders.size, pay: Math.round(r.pay), cancel: Math.round(r.cancel), refund: Math.round(r.refund) }));
-  if (write) { mergeLedger_(rows.map(r => buildRow_(r, 'API(서버)'))); replaceProducts_('쿠팡', raw.d1, raw.d2, Object.values(P), 'API(서버)'); }
+  if (write) { const open = rows.filter(r => !cpLocked_(r.date)); if (open.length) mergeLedger_(open.map(r => buildRow_(r, 'API(서버)')));
+    cpOpenRanges_(raw.d1, raw.d2).forEach(([x, y]) => replaceProducts_('쿠팡', x, y, Object.values(P).filter(q => q.date >= x && q.date <= y), 'API(서버)')); }
   const tot = rows.reduce((a, r) => { a.pay += r.pay; a.cancel += r.cancel; a.refund += r.refund; a.orders += r.orders; return a; }, { pay: 0, cancel: 0, refund: 0, orders: 0 });
   return { d1: raw.d1, d2: raw.d2, days: rows.length, products: Object.keys(P).length, rg: rgOrders.size, tot, errors: (raw.errors || []).length };
 }
