@@ -230,6 +230,8 @@ function syncManual_() {
       agg[d + '|' + ch] = { date: d, ch, pay: pay || 0, orders: od || 0, qty: q || 0, note: String(r[10] || '').slice(0, 200) }; }); });
   const led = ss.getSheetByName('원장'); const lv = led.getLastRow() > 1 ? led.getRange(2, 1, led.getLastRow() - 1, LEDGER_HEAD.length).getValues() : [];
   const had = {}; lv.forEach(r => { if (/^수기/.test(String(r[15])) && Object.values(MANUAL_CH).includes(r[1])) had[normDate_(r[0]) + '|' + r[1]] = r; });
+  // 12/23: 쿠팡은 자동 수집(API)이 들어온 날짜엔 수기 값을 쓰지 않는다 — 수기는 API 가 비는 날만 채움
+  lv.forEach(r => { if (r[1] === '쿠팡' && !/^수기/.test(String(r[15]))) delete agg[normDate_(r[0]) + '|쿠팡']; });
   Object.keys(had).forEach(k => { if (!agg[k]) { const [d, ch] = k.split('|'); agg[k] = { date: d, ch, pay: 0, orders: 0, qty: 0, note: '' }; } });
   // 바뀐 것만 기록
   const rows = Object.entries(agg).filter(([k, a]) => { const o = had[k]; return !o || +o[2] !== a.pay || +o[3] !== a.orders || +o[4] !== a.qty || String(o[14] || '') !== a.note; })
@@ -591,7 +593,7 @@ function monthMap_() {
 }
 
 /* ============ 5. 보조 ============ */
-const KEY_EXPIRY_ = [['쿠팡 API 키', '2026-12-27'], ['11번가 API 키', '2027-04-28'], ['SSG 인증키', '2027-03-31'], ['롯데ON 인증키', '2027-09-27']];
+const KEY_EXPIRY_ = [['쿠팡 API 키', '2027-06-01'], ['11번가 API 키', '2027-04-28'], ['SSG 인증키', '2027-03-31'], ['롯데ON 인증키', '2027-09-27']];
 function missingChannels_(dateStr) {
   const d = dateStr ? normDate_(dateStr) : ymd_(addDays_(new Date(), -1));
   const have = new Set(readLedger_().filter(r => r.date === d).map(r => r.ch));
