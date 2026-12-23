@@ -5,7 +5,7 @@
  ① G마켓/옥션(10/30~)·쿠팡(12/3~, 품고 출고 전환): 원장에 기록. 그 전 기간은 기존 수집분 유지.
  ② 나머지 채널: 원장과 월별 대조만 (쓰지 않음, --check 때 보고)
 개인정보(수취인·구매자 이름·연락처·주소)는 읽자마자 버리고 저장·출력하지 않는다.
-날짜 = 결제일(originalData.PaymentDate, 한국시간), 금액 = settlementPrice(결제 금액), 출고 전 취소(송장 없음+취소 송장)는 취소로.
+날짜 = 결제일(originalData.PaymentDate, 한국시간), 금액 = settlementPrice(G마켓/옥션은 할인 전 판매가, 12/23 확인), 출고 전 취소(송장 없음+취소 송장)는 취소로.
 사용법
   python3 poomgo_collect.py                        # 최근 14일 G마켓/옥션 기록 (매일 cron)
   python3 poomgo_collect.py 2026-10-30 2026-12-03  # 기간 지정
@@ -88,6 +88,10 @@ def ch_rows(ch, items, d1, d2):
         r["pay"] += x["amt"]; r["qty"] += x["qty"]; r["orders"].add(x["order"]); p["qty"] += x["qty"]; p["amt"] += x["amt"]
         if x["cancel"]:
             r["cancel"] += x["amt"]; r["cancelCnt"] += 1; p["cancelQty"] += x["qty"]; p["cancelAmt"] += x["amt"]
+    # 12/23 대조: 10/21·25·27 같은 주문이 ESM 실결제 318,000·308,000·318,000원인데 품고는 모두 465,000원 → 품고 금액은 할인 전 판매가
+    for r in days.values():
+        if ch == "G마켓/옥션":
+            r["note"] = "품고 자료(할인 전 금액 — 실결제액 확인 필요)" if r["pay"] else "품고 자료"
     return [dict(r, orders=len(r["orders"]), pay=round(r["pay"]), cancel=round(r["cancel"])) for r in days.values()], list(prods.values())
 
 
